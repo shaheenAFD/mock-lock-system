@@ -1,0 +1,47 @@
+name: Mock Lock System CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Application Smoke Test
+        env:
+          SECRET_KEY: ci-secret-key
+          FILE_MASTER_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+        run: |
+          python -m compileall -q app run.py config.py
+          python -c "from app import create_app; app = create_app({'TESTING': True, 'WTF_CSRF_ENABLED': False}); client = app.test_client(); response = client.get('/login'); assert response.status_code == 200"
+
+      - name: Trigger Production Deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL secret is not configured." >&2
+            exit 1
+          fi
+          curl --fail --retry 3 --retry-delay 5 -X POST "$RENDER_DEPLOY_HOOK_URL"
