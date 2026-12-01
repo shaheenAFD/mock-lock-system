@@ -34,7 +34,7 @@ jobs:
           FILE_MASTER_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
         run: |
           python -m compileall -q app run.py config.py
-          python -c "from app import create_app; app = create_app({'TESTING': True, 'WTF_CSRF_ENABLED': False}); client = app.test_client(); response = client.get('/login'); assert response.status_code == 200"
+          python -c "from app import create_app; app = create_app(test_config={'TESTING': True, 'WTF_CSRF_ENABLED': False}); client = app.test_client(); response = client.get('/login'); assert response.status_code == 200"
 
       - name: Trigger Production Deploy
         env:
